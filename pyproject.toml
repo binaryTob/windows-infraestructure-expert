@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools==84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "windows-infrastructure-expert"
+version = "0.1.0"
+description = "WinRM/PSRP connector for Windows labs from Linux"
+requires-python = ">=3.11"
+readme = "README.md"
+dependencies = [
+    "pypsrp[kerberos]==0.9.1",
+    "pyspnego==0.13.0",
+    "requests==2.34.2",
+    "urllib3==2.8.0",
+]
+
+[project.optional-dependencies]
+test = ["pytest==9.2.0"]
+
+[project.scripts]
+winrm-connect = "windows_expert.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["integration: live Windows lab connection (explicit opt-in required)"]
