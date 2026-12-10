@@ -1,14 +1,15 @@
 # Connect to Windows with WinRM HTTPS and Kerberos
 
-Start with an **authorized Windows lab member server** and a least-privileged
-domain account. Run `winrm-connect` from a Linux machine on the management
-network. If your Windows administrator already provides a WinRM HTTPS
-listener and PowerShell endpoint, install the client,
-[get a ticket](#get-a-kerberos-ticket), and
-[check the connection from Linux](#check-the-connection-from-linux).
+Use an authorized Windows server, including a production server within the
+operator's scope, and a least-privileged domain account. Run `winrm-connect`
+from Linux on the management network. Use the approved WinRM HTTPS listener
+and PowerShell endpoint. Install the client, [get a ticket](#get-a-kerberos-ticket),
+and [check the connection from Linux](#check-the-connection-from-linux).
 
-`windows-lab.example.test`, `dc-lab.example.test`, and `EXAMPLE.TEST` are
-examples. Replace them with values supplied by your lab administrator.
+`windows-server.example.test`, `dc.example.test`, and `EXAMPLE.TEST` are
+placeholders. Replace them with the approved values for your environment.
+The separate [lab validation guide](lab-validation.md) is for testing the
+connector itself.
 
 ## Install on Linux
 
@@ -43,11 +44,11 @@ winrm-connect --help
 
 Linux needs to resolve the server's full DNS name, reach the authorized KDC
 on TCP or UDP 88 as configured, and keep its clock in sync with the domain.
-Use the lab's DNS on the management network:
+Use the domain's DNS on the management network:
 
 ```bash
-getent ahosts windows-lab.example.test
-getent ahosts dc-lab.example.test
+getent ahosts windows-server.example.test
+getent ahosts dc.example.test
 dig +short SRV _kerberos._tcp.example.test
 timedatectl status
 ```
@@ -63,7 +64,7 @@ domain in uppercase, rather than the short Windows domain name.
 ```bash
 kinit -F operator@EXAMPLE.TEST
 klist -s
-kvno -S HTTP windows-lab.example.test
+kvno -S HTTP windows-server.example.test
 ```
 
 `klist -s` checks the ticket cache without printing its contents. `kvno -S`
@@ -72,7 +73,7 @@ resolution. WinRM uses `HTTP/<FQDN>` as its service principal even when
 the transport is HTTPS; the SPN does not include the port. A service ticket
 alone does not confirm that the Windows endpoint can accept it.
 
-If your lab requires custom Kerberos settings, use its approved configuration
+If your environment requires custom Kerberos settings, use its approved configuration
 or select a private config with `KRB5_CONFIG`. The following example uses an
 explicit KDC instead of DNS discovery:
 
@@ -86,7 +87,7 @@ explicit KDC instead of DNS discovery:
 
 [realms]
     EXAMPLE.TEST = {
-        kdc = dc-lab.example.test
+        kdc = dc.example.test
     }
 
 [domain_realm]
@@ -97,33 +98,34 @@ explicit KDC instead of DNS discovery:
 ## Check the connection from Linux
 
 Use the same hostname, port, and CA that `winrm-connect` will use. In this
-example, `lab-ca.pem` contains the public CA certificate from the lab PKI.
+example, `example-ca.pem` contains the public CA certificate from the issuing PKI.
 The TLS command should report `Verify return code: 0 (ok)`.
 
 ```bash
-nc -vz -w 5 windows-lab.example.test 5986
-openssl s_client -connect windows-lab.example.test:5986 \
-  -servername windows-lab.example.test -verify_hostname windows-lab.example.test \
-  -verify_return_error -CAfile ./lab-ca.pem </dev/null
+nc -vz -w 5 windows-server.example.test 5986
+openssl s_client -connect windows-server.example.test:5986 \
+  -servername windows-server.example.test -verify_hostname windows-server.example.test \
+  -verify_return_error -CAfile ./example-ca.pem </dev/null
 ```
 
 Create your own inventory. Remove example entries you won't use. If you place
-the public CA at `config/lab-ca.pem`, set `ca_bundle = "lab-ca.pem"` for your
+the public CA at `config/example-ca.pem`, set `ca_bundle = "example-ca.pem"` for your
 host. The path is resolved relative to the inventory file.
 
 ```bash
 test -e config/hosts.toml || cp config/hosts.example.toml config/hosts.toml
 chmod 600 config/hosts.toml
 # Set hostname and, if needed, ca_bundle in config/hosts.toml.
-winrm-connect --inventory config/hosts.toml test windows-lab
-winrm-connect --inventory config/hosts.toml exec windows-lab '$PSVersionTable.PSVersion.ToString()'
+winrm-connect --inventory config/hosts.toml test windows-server
+winrm-connect --inventory config/hosts.toml exec windows-server '$PSVersionTable.PSVersion.ToString()'
 ```
 
-The `test` command verifies the whole path: HTTPS, Kerberos, endpoint
-authorization, PowerShell execution, and a runspace close acknowledgment.
-Use the [connector reference](connector.md) for commands and results, or the
-[lab validation guide](lab-validation.md) for test coverage and cleanup
-observations. Use `kdestroy` when finished if the cache is dedicated to the lab.
+The `test` command is a connection probe: it verifies HTTPS, Kerberos,
+endpoint access for the probe, PowerShell execution, and a runspace close
+acknowledgment. Permissions for specific read-only queries still depend on
+the endpoint and the resources queried. See the [connector reference](connector.md)
+for authorized operations and results. Use `kdestroy` when finished if you
+used a dedicated ticket cache.
 
 ### Troubleshoot a failed connection
 
@@ -143,8 +145,8 @@ events to distinguish them.
 
 ## Windows administrator reference
 
-From a local Windows PowerShell console, use these read-only checks to
-inspect the server:
+Use these read-only checks through an authorized PowerShell endpoint or from
+a local administrator console when a check requires local access:
 
 ```powershell
 $PSVersionTable.PSVersion
@@ -158,8 +160,8 @@ Get-NetFirewallPortFilter | Where-Object LocalPort -in '5985','5986' |
     Get-NetFirewallRule | Select-Object Name, Enabled, Profile, Direction, Action
 Get-ChildItem Cert:\LocalMachine\My |
     Select-Object Subject, DnsNameList, EnhancedKeyUsageList, NotAfter, Thumbprint, HasPrivateKey
-setspn -Q HTTP/windows-lab.example.test
-setspn -Q HOST/windows-lab.example.test
+setspn -Q HTTP/windows-server.example.test
+setspn -Q HOST/windows-server.example.test
 w32tm /query /status
 ```
 
@@ -177,9 +179,11 @@ changing any SPNs or using a DNS alias.
 
 ### Set up a listener in an authorized lab
 
-These are manual administrator steps for a lab member server. Review
-existing listeners, effective firewall policy, and Group Policy before
-making changes.
+This example is for an authorized lab member server. In production, use the
+existing approved configuration. If a listener, endpoint, firewall rule, or
+SPN needs to change, follow the [approval and verification rules](../SECURITY.md#production-operations-and-development-tests).
+Review existing listeners, effective firewall policy, and Group Policy
+before making changes.
 
 1. Obtain a valid certificate from the lab PKI. It needs the server FQDN
    in its DNS SAN, a trusted chain, the Server Authentication EKU
@@ -219,8 +223,8 @@ New-WSManInstance -ResourceURI 'winrm/config/Listener' `
 Recheck TLS and endpoint access afterwards. Leave the firewall and TLS
 verification enabled. The connector needs neither an HTTP listener nor
 `TrustedHosts`. A restricted or JEA endpoint may reject scripts, including
-the literal probe. A lab domain controller needs separate approval for
-the endpoint, access, and any `RunAs` identity.
+the literal probe. Use an authorized endpoint and report its restrictions if
+they prevent the requested check.
 
 ## References
 

@@ -21,7 +21,7 @@ class Parser(argparse.ArgumentParser):
 
 
 def _parser() -> Parser:
-    parser = Parser(prog="winrm-connect", description="Run PowerShell on Windows lab servers over WinRM HTTPS with Kerberos.")
+    parser = Parser(prog="winrm-connect", description="Run PowerShell on authorized Windows servers over WinRM HTTPS with Kerberos.")
     parser.add_argument("--inventory", type=Path, default=Path("config/hosts.toml"), help="TOML inventory file")
     commands = parser.add_subparsers(dest="operation", required=True)
     commands.add_parser("hosts", help="list inventory hosts without connecting")

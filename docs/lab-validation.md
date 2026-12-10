@@ -1,8 +1,14 @@
-# WinRM connector validation
+# Development tests and lab validation
 
-Use this guide to check the connector locally and to verify your own
-authorized lab endpoint. Start with a domain member running Windows
-PowerShell 5.1. Keep the results of live tests private.
+Use this guide when testing or changing the connector. Keep unit tests
+offline. Live development tests, connector experiments, and disruptive or
+destructive validation require explicit opt-in and an authorized,
+non-production lab. Start with a lab member server running Windows
+PowerShell 5.1 and keep live test results private.
+
+For authorized production operations, use the [connector reference](connector.md#investigate-an-authorized-system).
+The `winrm-connect test` connection probe can be used on an authorized
+production endpoint. The opt-in suite described here must stay in the lab.
 
 ## Local checks for contributors
 
@@ -27,13 +33,14 @@ Windows compatibility.
 
 1. Confirm the target, authorized operator, and listener with the lab owner.
    Use a non-production server, preferably an isolated member server. Follow
-   the [lab setup guide](winrm-setup.md#check-the-connection-from-linux) to verify DNS,
+   the [WinRM setup guide](winrm-setup.md#check-the-connection-from-linux) to verify DNS,
    `HTTP/<FQDN>` Kerberos tickets, and HTTPS certificate name and trust.
-2. Create a private inventory from `config/hosts.example.toml` and select the
-   lab alias. With the authorized ticket in the Linux cache, run
-   `winrm-connect test windows-lab`. Check `status: success`, the probe marker,
-   `remote_state: completed`, and `cleanup_confirmed: true`. Then run a small
-   query such as `winrm-connect exec windows-lab 'Get-Date'`.
+2. Create a separate private inventory, such as `config/hosts.lab.toml`, from
+   `config/hosts.example.toml`. Replace the sample entries with authorized lab
+   hosts; these examples use the alias `windows-lab`. With the lab ticket in
+   the Linux cache, run `winrm-connect --inventory config/hosts.lab.toml test windows-lab`.
+   Check `status: success`, the probe marker, `remote_state: completed`, and
+   `cleanup_confirmed: true`.
 3. Run the opt-in suite from the same Linux environment. Replace all example
    values below with locally confirmed lab values. Omit optional arguments for
    which there is no prepared fixture; the corresponding tests will skip.
@@ -41,7 +48,7 @@ Windows compatibility.
 
 ```bash
 python -m pytest -q tests/integration --winrm-lab \
-  --winrm-inventory config/hosts.toml --winrm-host windows-lab \
+  --winrm-inventory config/hosts.lab.toml --winrm-host windows-lab \
   --winrm-expected-identity 'EXAMPLE\operator' --winrm-expected-computer WINLAB \
   --winrm-untrusted-ca /path/to/unrelated-ca.pem \
   --winrm-wrong-name-host windows-lab-wrong-name \

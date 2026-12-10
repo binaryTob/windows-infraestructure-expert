@@ -1,11 +1,12 @@
-# Copy to config/hosts.toml and replace the example .test hostnames.
-[hosts.windows-lab]
-hostname = "windows-lab.example.test"
+# Copy to a private inventory and replace the .test names with authorized targets.
+# Use a separate lab inventory for live development tests.
+[hosts.windows-server]
+hostname = "windows-server.example.test"
 port = 5986
 transport = "https"
 auth = "kerberos"
 configuration_name = "Microsoft.PowerShell"
-# ca_bundle = "lab-ca.pem"  # Relative to the inventory directory
+# ca_bundle = "example-ca.pem"  # Relative to the inventory directory
 connection_timeout = 5
 operation_timeout = 10
 read_timeout = 15
@@ -13,5 +14,5 @@ execution_timeout = 60
 # max_stream_bytes = 32768
 # max_stream_records = 250
 
-[hosts.dc-lab]
-hostname = "dc-lab.example.test"
+[hosts.domain-controller]
+hostname = "dc.example.test"

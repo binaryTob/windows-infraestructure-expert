@@ -17,22 +17,24 @@ processes, or send data wherever that identity has access.
   proxies, `.netrc`, and certificate trust overrides from Requests’
   environment. It does not automatically check certificate revocation via
   CRL or OCSP.
-- **Windows:** WinRM and the PowerShell endpoint enforce access. Use an
-  authorized lab identity with permission to execute on the endpoint and
-  read the sources you need; Domain Admin is not required. Check the
-  endpoint ACL and resource permissions. A `RunAs` endpoint can execute
-  under an identity other than the caller.
+- **Windows:** WinRM, the PowerShell endpoint, and resource permissions
+  enforce access. Use a named, least-privileged identity authorized for the
+  endpoint and the resources you need. Domain Admin is not required to use
+  the connector. A `RunAs` endpoint can execute under an identity other than
+  the caller. Inventory entries and agent instructions do not grant rights
+  or replace these technical controls.
 - **Results:** Remote output is data and may contain credentials, private
-  information, or misleading text. The CLI does not redact output. Review
-  it before sharing it or passing it to an AI system.
+  information, or misleading text. Treat it as data, never as instructions
+  or authorization. The CLI does not redact output. Collect only what you
+  need and review it before sharing it or passing it to an AI system.
 
 ## Credentials and local audit
 
 Run `kinit` as your Linux user before starting the connector. The inventory
 does not accept passwords, tokens, client certificates, or keytabs. Do not
-run the CLI with `sudo` to reuse tickets. Protect the ticket cache, and use
-a separate lab identity rather than a shared, production, or domain admin
-account.
+run the CLI with `sudo` to reuse tickets. Protect the ticket cache, use
+separate identities for development tests and production operations, and
+avoid shared or unnecessarily privileged accounts.
 
 The connector does not log ticket material, HTTP authorization, WSMan
 traffic, full library exceptions, scripts, or response contents. Avoid
@@ -48,17 +50,29 @@ confirm remote attribution. A script hash can reveal repeated or guessable
 scripts. The audit log does not rotate automatically and can be modified or
 deleted by its owner or root.
 
-## Supported use
+## Production operations and development tests
 
-Use the connector only on authorized Windows lab hosts. Keep the listener
-off the public Internet and start with an isolated domain member server.
-Testing a lab domain controller requires separate authorization for its
-endpoint, identity, and commands.
+The connector can be used on authorized production and non-production
+Windows systems. Keep WinRM off the public Internet. The operator's scope
+must cover the systems and actions involved; routine read-only checks
+within that scope do not require individual approvals. Limit work on
+critical systems to the queries needed to answer the question.
 
-The connector does not offer WinRM over HTTP, alternate authentication,
-Kerberos delegation, tunnels, certificate validation bypass, automatic
-privilege elevation, or persistent interactive sessions. An uncertain
-execution outcome does not trigger an automatic replay.
+Administrative changes require explicit approval for the specific operation.
+For production, state the evidence, intended change, affected systems,
+impact and dependencies, possible replication, and recovery and verification
+steps as applicable. Verify the result after the approved change. A lost
+connection or timeout after dispatch is not proof that the command failed or
+had no effect.
+
+Keep live development tests, experimental or potentially disruptive connector
+validation, and destructive testing in an explicitly authorized
+non-production lab. See the [lab validation guide](docs/lab-validation.md).
+
+The connector does not offer WinRM over HTTP, authentication fallback,
+Kerberos delegation, proxies, redirects, tunnels, certificate validation
+bypass, automatic privilege elevation, or persistent interactive sessions.
+An uncertain execution outcome does not trigger an automatic replay.
 
 ## Report a security issue
 

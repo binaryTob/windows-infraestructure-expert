@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "windows-infrastructure-expert"
 version = "0.1.0"
-description = "WinRM/PSRP connector for Windows labs from Linux"
+description = "WinRM/PSRP connector for authorized Windows Server operations from Linux"
 requires-python = ">=3.11"
 readme = "README.md"
 dependencies = [
