@@ -144,4 +144,4 @@ def test_installed_cli_help() -> None:
     path = Path(sys.executable).parent / "winrm-connect"
     completed = subprocess.run([path, "--help"], check=True, capture_output=True, text=True)
     assert completed.stderr == ""
-    assert "{hosts,test,exec}" in completed.stdout
+    assert "{hosts,test,exec,audit}" in completed.stdout

@@ -14,5 +14,6 @@ krb5cc_*
 *.key
 *.p12
 *.pfx
+audit-reports/
 .env
 .env.*

@@ -9,6 +9,7 @@ Use it with Windows Server roles such as Active Directory Domain Services and do
 | `winrm-connect hosts` | Check which aliases are in your private inventory without connecting to Windows. |
 | `winrm-connect test windows-server` | Check that you can authenticate, open the PowerShell endpoint, run a harmless probe, and close the session. |
 | `winrm-connect exec windows-server 'Get-Date'` | Run a command or a saved script and get structured output, warnings, and errors. |
+| `winrm-connect audit windows-server` | Run the bundled read-only Active Directory audit and generate Markdown and HTML reports. |
 
 ## Quick start
 
@@ -47,7 +48,7 @@ winrm-connect exec windows-server \
   'Get-Service -Name WinRM,W32Time | Select-Object Name, Status'
 ```
 
-See [more examples](docs/connector.md#read-only-powershell-examples) for disk space, recent System events, and running a script from a file or standard input.
+See [more examples](docs/connector.md#read-only-powershell-examples) for disk space, recent System events, and running a script from a file or standard input. For a full read-only review of an authorized Active Directory domain, see [the audit command](docs/connector.md#active-directory-audit).
 
 Results separate `output`, `errors`, `warnings`, `verbose`, and `information`. Check `status` first; check `metadata.truncated` and `metadata.serialization_loss` before relying on the output. After an interruption, check `metadata.remote_state` and `metadata.cause`. If the remote state is unknown, verify the outcome on Windows before repeating the operation.
 

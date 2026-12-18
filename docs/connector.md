@@ -13,6 +13,7 @@ diagnostic commands from Linux. It returns JSON for inspection and comparison.
 | `winrm-connect exec ALIAS 'COMMAND'` | Runs a single PowerShell command on the selected host. Single quotes keep a Linux shell from expanding PowerShell variables like `$env:COMPUTERNAME`. |
 | `winrm-connect exec ALIAS --file ./inspect.ps1` | Reads a local UTF-8 script and sends its text for execution. Useful for repeatable checks. |
 | `winrm-connect exec ALIAS --stdin` | Reads a UTF-8 script from standard input until EOF. Useful for a here-document or a redirected file. |
+| `winrm-connect audit ALIAS` | Runs the bundled read-only Active Directory audit sections and writes `report.md`, `report.html`, and `raw.json` (see [the audit section](#active-directory-audit)). |
 
 Supply exactly one script source to `exec`. Scripts must be non-empty
 UTF-8, without NUL, up to 256 KiB. Files and stdin may include a UTF-8 BOM.
@@ -47,6 +48,45 @@ When a change is needed, propose the exact action, affected systems, production
 impact and any replication effects, recovery options, and how to verify it.
 Apply only the explicitly approved change and verify it with a follow-up
 query. See [the security policy](../SECURITY.md#production-operations-and-development-tests).
+
+## Active Directory audit
+
+`winrm-connect audit ALIAS` runs eight bundled, read-only PowerShell sections
+against one host (typically a domain controller) and generates reports from
+the collected data: `report.md`, an HTML document rendered from the same
+Markdown, and `raw.json` with the parsed data and findings.
+
+```bash
+winrm-connect audit windows-server --timeout 180
+# writes audit-reports/windows-server-<timestamp>/report.md and report.html
+# or pick the directory with: --output PATH
+```
+
+Each section opens its own session, like `exec` does, and emits compact JSON
+records: one section summary plus flagged items (for example up to 15 stale
+accounts). The remote scripts only read data (`Get-*` cmdlets and registry
+reads on the target) and a `repadmin.exe /showrepl` replication check, so the
+audit runs with the endpoint's effective permissions and makes no directory
+changes. Sections:
+
+1. `domain` — domain and forest mode, default password and lockout policy, Recycle Bin state.
+2. `dcs` — domain controllers, operating systems, sites, FSMO roles.
+3. `replication` — inbound replication partners of the domain and their last success.
+4. `users` — account counts, stale accounts, password flags, lockouts.
+5. `groups` — members of the built-in privileged groups.
+6. `gpo` — GPO inventory, linked versus unlinked GPOs, OU count.
+7. `trusts` — trust relationships of the domain.
+8. `machine` — the audited server itself: OS build, shares, services, LSA protection, SMB signing, patch age.
+
+The CLI interprets the data locally against baseline thresholds (12-character
+minimums, 90/180-day account staleness, 12/48-hour replication delay, 90/180
+days without patches, and similar) and reports what is correct, what is
+missing, and what to improve, with severity levels. Treat the reports as
+sensitive: they list account names, so keep them out of version control and
+share them only with authorized readers. Files are written with mode `0600`;
+`audit-reports/` is git-ignored by default. A section that fails is recorded
+in `metadata.sections_failed` and in the report as a data gap; the overall
+status is `success` only when at least one section returned data.
 
 ## Read-only PowerShell examples
 

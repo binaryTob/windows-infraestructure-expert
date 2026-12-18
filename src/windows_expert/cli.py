@@ -7,6 +7,7 @@ from pathlib import Path
 from time import monotonic
 from typing import Any, NoReturn
 
+from .ad_audit import run as run_audit
 from .audit import open_audit, record
 from .execution import MAX_SCRIPT_BYTES, PROBE, execute, result, validate_script
 from .inventory import get_host, load_inventory
@@ -27,13 +28,18 @@ def _parser() -> Parser:
     commands.add_parser("hosts", help="list inventory hosts without connecting")
     test = commands.add_parser("test", help="check a remote PowerShell endpoint with a non-destructive probe")
     run = commands.add_parser("exec", help="run a PowerShell command or script on a remote host")
-    for command in (test, run):
+    audit = commands.add_parser(
+        "audit",
+        help="run the bundled read-only Active Directory audit and write Markdown and HTML reports",
+    )
+    for command in (test, run, audit):
         command.add_argument("alias")
         command.add_argument("--timeout", type=int, help=f"total execution timeout in seconds (1–{MAX_TIMEOUT})")
     run.add_argument("command", nargs="?", help="literal PowerShell command")
     sources = run.add_mutually_exclusive_group()
     sources.add_argument("--file", type=Path, help="local UTF-8 script file")
     sources.add_argument("--stdin", action="store_true", help="read a UTF-8 script from standard input until EOF")
+    audit.add_argument("--output", type=Path, help="directory for report.md, report.html, and raw.json")
     return parser
 
 
@@ -87,14 +93,17 @@ def _operation(args: argparse.Namespace, response: dict[str, Any], started: floa
                     host = get_host(inventory, args.alias)
                     if args.timeout is not None:
                         bounded_int(args.timeout, "timeout", MAX_TIMEOUT)
-                    script = _script(args)
-                    command_hash = hashlib.sha256(validate_script(script)).hexdigest()
-                    record(audit, args.operation, response, command_hash, start=True)
-                    response = execute(args.alias, host, script, args.timeout, request_id=response["request_id"])
-                    if args.operation == "test" and response["status"] == "success":
-                        if response["output"] != ["winrm-connect:ok"]:
-                            response["status"] = "powershell_error"
-                            response["metadata"]["cause"] = "probe_mismatch"
+                    if args.operation == "audit":
+                        response = run_audit(args.alias, host, args.timeout, args.output, response, audit, execute)
+                    else:
+                        script = _script(args)
+                        command_hash = hashlib.sha256(validate_script(script)).hexdigest()
+                        record(audit, args.operation, response, command_hash, start=True)
+                        response = execute(args.alias, host, script, args.timeout, request_id=response["request_id"])
+                        if args.operation == "test" and response["status"] == "success":
+                            if response["output"] != ["winrm-connect:ok"]:
+                                response["status"] = "powershell_error"
+                                response["metadata"]["cause"] = "probe_mismatch"
             except ConfigurationError as error:
                 response["status"] = "configuration_error"
                 response["metadata"]["message"] = str(error)
