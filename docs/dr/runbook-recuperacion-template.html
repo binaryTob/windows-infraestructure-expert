@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Runbook DR — Dominio Example.test</title>
+<title>Runbook DR — Dominio fernwick.test</title>
 <style>
   :root{
     --bg:#0b1120; --bg2:#101a30; --panel:#141f38; --line:#22304f;
@@ -128,7 +128,7 @@
     <li class="lvl1"><a href="#s8">8. Reglas duras</a></li>
     <li class="lvl1"><a href="#s9">9. Troubleshooting</a></li>
     <li class="lvl1"><a href="#s10">10. Anexos</a></li>
-    <li class="lvl1"><a href="#s11">11. Mejoras pendientes</a></li>
+    
   </ol>
 </nav>
 
@@ -139,7 +139,7 @@
     Documento operativo · <b>Revisión &lt;fecha&gt;</b> ·
     Plantilla con <b>nombres ficticios</b> (convention <code>.test</code> · IPs RFC 5737) ·
     completar en una copia LOCAL con la topología real (no versionar la real)<br>
-    Base: procedimiento validado en producción (2026-12)
+    Base: procedimiento validado en producción
   </div>
 </header>
 
@@ -150,29 +150,29 @@
 </div>
 
 <h2 id="s1"><span class="num">1</span>Objetivo y alcance</h2>
-<p>Permite recuperar la infraestructura de identidad del dominio <b>Example.test</b> frente a:
+<p>Permite recuperar la infraestructura de identidad del dominio <b>fernwick.test</b> frente a:
 pérdida de un DC, corrupción lógica de Active Directory, ransomware con replicación al
 bosque, borrado masivo de objetos y fallas de SYSVOL/DHCP/DNS.</p>
 <p><b>Cubre:</b> Active Directory (NTDS.dit), SYSVOL/GPOs, DNS AD-integrado, DHCP,
 configuración del sistema de los DCs (System State) y la cadena de backups UrBackup.
-<b>No cubre:</b> servidores miembros (cada uno con su tratamiento), backupserver1 como
+<b>No cubre:</b> servidores miembros (cada uno con su tratamiento), stacksire como
 máquina (§11) ni la replicación hacia RAFAM provincial.</p>
 
 <h2 id="s2"><span class="num">2</span>Arquitectura de referencia</h2>
 <h3 id="s21">2.1 Domain Controllers</h3>
 <table>
-<tr><th></th><th>ServerAD3</th><th>ServerAD1</th></tr>
-<tr><td><b>FQDN / IP</b></td><td>ServerAD3.Example.test · 192.0.2.11</td><td>ServerAD1.Example.test · 192.0.2.12</td></tr>
+<tr><th></th><th>Corvidhall</th><th>Duskmoor</th></tr>
+<tr><td><b>FQDN / IP</b></td><td>Corvidhall.fernwick.test · 192.0.2.141</td><td>Duskmoor.fernwick.test · 192.0.2.87</td></tr>
 <tr><td><b>SO</b></td><td>Windows Server 2019 Standard</td><td>Windows Server 2019 Datacenter</td></tr>
 <tr><td><b>Hardware</b></td><td><b>Físico</b> (RAID SAS (genérico), 998 GB)</td><td><b>VM KVM/VirtIO</b> (disco 99 GB)</td></tr>
 <tr><td><b>Roles</b></td><td>AD DS, DNS, DHCP, File/SYSVOL, DFS-N, FSRM (idle)</td><td>AD DS, DNS, DHCP, File/SYSVOL, Windows-Server-Backup</td></tr>
 <tr><td><b>FSMO</b></td><td>—</td><td><b>Todos</b> (PDC · RID · Infra · Schema · Naming)</td></tr>
 <tr><td><b>Fuente horaria</b></td><td>—</td><td>PDC = time source del dominio</td></tr>
-<tr><td><b>UrBackup</b></td><td>client id 1536 <code>Serverad3</code></td><td>client id 1537 <code>ServerAD1</code></td></tr>
+<tr><td><b>UrBackup</b></td><td>client id 211 <code>corvidhall</code></td><td>client id 314 <code>Duskmoor</code></td></tr>
 <tr><td><b>Tarea System State</b></td><td><code>DR-SysStateBackup</code> 20:00 (keep 7 locales)</td><td><code>DR-SysStateBackup</code> 21:00 (keep 1 local)</td></tr>
 </table>
 <ul>
-  <li>Dominio/forest <code>Example.test</code> · nivel funcional <b>2008R2</b> · Tombstone <b>180 días</b>.</li>
+  <li>Dominio/forest <code>fernwick.test</code> · nivel funcional <b>2008R2</b> · Tombstone <b>180 días</b>.</li>
   <li><b>AD Recycle Bin: habilitado &lt;fecha&gt;</b> (uso en §6.1).</li>
   <li>Sin AD CS · sin datos de archivo en los DCs (solo SYSVOL) ·
       zonas DNS reales <b>AD-integradas</b> (viajan con la AD DB).</li>
@@ -180,34 +180,30 @@ máquina (§11) ni la replicación hacia RAFAM provincial.</p>
 
 <h3 id="s22">2.2 Cadena de backups</h3>
 <div class="ascii">[wbadmin System State]              [UrBackup file backup]
-  AD3 20:00 · AD1 21:00      →       ventana 22:00–05:30
+  Corvidhall 20:00 · Duskmoor 21:00      →       ventana 22:00–05:30
   C:\WindowsImageBackup              SYSVOL + DHCP + WindowsImageBackup
   (staging local)                        │
                                          ▼
-                                  backupserver1 192.0.2.27
-                                  /copias/datos/Serverad3|ServerAD1/
+                                  stacksire 192.0.2.204
+                                  /copias/datos/corvidhall|Duskmoor/
                                   5.5 TB · verificar espacio libre mensualmente</div>
 <ul>
-  <li>Servidor UrBackup <b>backupserver1</b>, web UI <code>http://192.0.2.27:55414</code>, server <b>2.4.13</b>.</li>
+  <li>Servidor UrBackup <b>stacksire</b>, web UI <code>http://192.0.2.204:55414</code>, server <b>2.4.13</b>.</li>
   <li><span class="badge b-ok">REGLA</span> Versión de cliente <b>NUNCA</b> mayor a la del server
       (2.4.11 en ambos DCs; un 2.5.x sobre server 2.4.x no respalda y falla sin errores claros).</li>
   <li>Retención server (defaults por cliente): <b>2–5 fulls</b> de archivos, 2–10 incrementales
       → ~5 días de puntos de restauración por cliente.</li>
-  <li>Staging local: AD3 conserva 7 versiones (~14 GB c/u, 864 GB libres);
-      AD1 conserva <b>1</b> (disco 99 GB, ~45 libres) — el histórico de AD1 vive solo en backupserver1.</li>
-  <li>CA de los listeners WinRM: <code>Example.test-WIN-FOREST-CA</code> (root self-signed, vence 2036-01-16).</li>
+  <li>Staging local: Corvidhall conserva 7 versiones (~14 GB c/u, 864 GB libres);
+      Duskmoor conserva <b>1</b> (disco 99 GB, ~45 libres) — el histórico de Duskmoor vive solo en stacksire.</li>
+  <li>CA de los listeners WinRM: <code>fernwick.test-WIN-FOREST-CA</code> (root self-signed, vence 2036-01-16).</li>
 </ul>
 
 <h3 id="s23">2.3 Registro de evidencia (completar con datos propios)</h3>
 <table>
-<tr><th>Set en backupserver1</th><th>Contenido</th><th>Tamaño</th><th>Verificado</th></tr>
+<tr><th>Set en stacksire</th><th>Contenido</th><th>Tamaño</th><th>Verificado</th></tr>
 <tr><td><code>/copias/datos/&lt;cliente&gt;/&lt;set&gt;/</code></td>
     <td>SYSVOL + DHCP + WindowsImageBackup (SS &lt;fecha&gt;)</td><td>&lt;GB&gt;</td><td>&lt;fecha&gt;</td></tr>
 </table>
-<div class="callout ok"><span class="t">MANTENER ACTUALIZADO</span>
-Cada set subido y verificado es la prueba de que la cadena de backup funciona.
-Un DR sin evidencia reciente es un DR de mentira.</div>
-
 <h2 id="s3"><span class="num">3</span>Datos críticos y dónde viven</h2>
 <table>
 <tr><th>Dato</th><th>Ubicación</th><th>Viaja en</th></tr>
@@ -226,10 +222,10 @@ Un DR sin evidencia reciente es un DR de mentira.</div>
 <h2 id="s4"><span class="num">4</span>Preparación previa (checklist de acceso)</h2>
 <ul>
   <li>☐ Ticket Kerberos válido: <code>klist</code> (vence ~18:50; renovar
-      <code>kinit -F operator@EXAMPLE.TEST</code>).</li>
-  <li>☐ Conector: <code>winrm-connect test windows-lab</code> y
-      <code>winrm-connect test serverad1</code> → <code>success</code>.</li>
-  <li>☐ SSH a backupserver1 (clave del agente, §10.3).</li>
+      <code>kinit -F steward@FERNWICK.TEST</code>).</li>
+  <li>☐ Conector: <code>winrm-connect test corvidhall</code> y
+      <code>winrm-connect test duskmoor</code> → <code>success</code>.</li>
+  <li>☐ SSH a stacksire (clave del agente, §10.3).</li>
   <li>☐ Web UI UrBackup con usuario permisos <code>all</code> (ej. <code>seguridad</code>).</li>
   <li>☐ <b>Password DSRM de cada DC</b> — no se documenta acá; el operador debe
       conocerlo <i>antes</i> de necesitarlo. Probar anualmente (§7.4).</li>
@@ -243,8 +239,8 @@ Un DR sin evidencia reciente es un DR de mentira.</div>
 <tr><td>Tarea wbadmin</td><td><code>schtasks /query /tn "DR-SysStateBackup" /v /fo LIST</code></td><td>ejecución &lt; 24 h, resultado 0</td></tr>
 <tr><td>Versión SS local</td><td><code>wbadmin get versions -backupTarget:C:</code></td><td>≥ 1 versión &lt; 24 h</td></tr>
 <tr><td>Backup UrBackup del día</td><td>web UI o BD del server (<code>lastbackup</code>)</td><td>dentro de ventana nocturna</td></tr>
-<tr><td>Espacio staging</td><td>explorar volumen C:</td><td>AD1 ≥ 15 GB · AD3 ≥ 30 GB</td></tr>
-<tr><td>Espacio backupserver1</td><td><code>df -h /copias/datos</code></td><td>≥ 100 GB libres</td></tr>
+<tr><td>Espacio staging</td><td>explorar volumen C:</td><td>Duskmoor ≥ 15 GB · Corvidhall ≥ 30 GB</td></tr>
+<tr><td>Espacio stacksire</td><td><code>df -h /copias/datos</code></td><td>≥ 100 GB libres</td></tr>
 </table>
 <p class="lbl">Logs</p>
 <ul>
@@ -256,7 +252,7 @@ Un DR sin evidencia reciente es un DR de mentira.</div>
 <h2 id="s6"><span class="num">6</span>Escenarios de recuperación</h2>
 <div class="callout info"><span class="t">ORDEN DE LECTURA</span>
 De menor a mayor gravedad (6.1 → 6.7). Los escenarios 6.2, 6.3 y 6.4 comparten el paso
-previo «descargar el System State desde backupserver1» (§6.8).</div>
+previo «descargar el System State desde stacksire» (§6.8).</div>
 
 <h3 id="s61">6.1 Objeto(s) borrado(s) por error — Papelera de AD Recycle Bin</h3>
 <p><b>Síntoma:</b> falta un usuario/grupo/OU (borrado puntual o masivo moderado).</p>
@@ -286,10 +282,10 @@ Si además del AD el <b>SO</b> quedó comprometido, preferir rebuild (§6.3): el
 también contiene el sistema que fue cifrado.</div>
 
 <ol class="steps">
-  <li><b>Elegir la versión</b> — en backupserver1:
+  <li><b>Elegir la versión</b> — en stacksire:
 <pre><code>sqlite3 -readonly /var/urbackup/backup_server.db \
-  "SELECT name,lastbackup FROM clients WHERE id IN (1536,1537);"
-ls /copias/datos/Serverad3/    # sets &lt;fecha&gt;-&lt;hora&gt;</code></pre>
+  "SELECT name,lastbackup FROM clients WHERE id IN (211,314);"
+ls /copias/datos/corvidhall/    # sets &lt;fecha&gt;-&lt;hora&gt;</code></pre>
 Cada set contiene subdirs <code>WindowsImageBackup\&lt;DC&gt;\Backup &lt;fecha&gt; &lt;hora&gt;\</code>.
 Los IDs de versión de wbadmin están en UTC.</li>
 
@@ -315,7 +311,7 @@ Al terminar <b>no reinicia solo</b>: continuar en DSRM.</li>
 <pre><code>ntdsutil
   activate instance NTDS
   authoritative restore
-    restore subtree "DC=Example.test,DC=..."
+    restore subtree "DC=fernwick.test,DC=..."
     quit
   quit</code></pre>
 Subtree del dominio entero = revertir todo al punto del backup. Alcance parcial:
@@ -338,44 +334,44 @@ Re-conectar el otro DC y verificar convergencia con la versión restaurada.</li>
 </ol>
 
 <h3 id="s63">6.3 Un DC muerto / irrecuperable</h3>
-<p><b>Caso A — muere ServerAD3</b> (sin FSMO): el dominio sigue en ServerAD1.</p>
+<p><b>Caso A — muere Corvidhall</b> (sin FSMO): el dominio sigue en Duskmoor.</p>
 <ol class="steps">
-  <li>Verificar ServerAD1 sano (§7.1).</li>
+  <li>Verificar Duskmoor sano (§7.1).</li>
   <li>Metadata cleanup del DC muerto:
 <pre><code>ntdsutil "metadata cleanup" "remove selected server"</code></pre>
 (o ADUC: eliminar el objeto computer del DC — limpia DNS y links en 2008R2+).</li>
   <li>Rebuild: reinstalar SO con mismo nombre/IP (físico) o crear VM.
       <span class="badge b-ok">PREFERIDO</span> promover un DC <b>nuevo con otro nombre</b>
       y limpiar el viejo — evita restaurar sobre SO posiblemente comprometido.</li>
-  <li>Promover réplica (la data fluye de ServerAD1):
-<pre><code>Install-ADDSDomainController -DomainName Example.test ...</code></pre>
+  <li>Promover réplica (la data fluye de Duskmoor):
+<pre><code>Install-ADDSDomainController -DomainName fernwick.test ...</code></pre>
 Reinicializar DHCP (§6.5), verificar autoenroll del cert Kerberos.</li>
   <li>Reinstalar cliente UrBackup 2.4.11 + re-config (§6.7 attach).</li>
 </ol>
-<p><b>Caso B — muere ServerAD1</b> (FSMO):</p>
+<p><b>Caso B — muere Duskmoor</b> (FSMO):</p>
 <ol class="steps">
-  <li>ServerAD3 opera el dominio. Migrar/seize FSMO:
-<pre><code>Move-ADDirectoryServerOperationMasterRole "ServerAD3" `
+  <li>Corvidhall opera el dominio. Migrar/seize FSMO:
+<pre><code>Move-ADDirectoryServerOperationMasterRole "Corvidhall" `
   -OperationMasterRole 0,1,2,3,4
-# si ServerAD1 no vuelve: agregar -Force (seize)</code></pre></li>
+# si Duskmoor no vuelve: agregar -Force (seize)</code></pre></li>
   <li>Metadata cleanup (igual que caso A).</li>
   <li>Rebuild: es VM → crear VM nueva (mismo o nuevo nombre), promover como réplica,
-      devolver roles o dejarlos en AD3. <b>El PDC es fuente horaria</b>: configurar NTP
+      devolver roles o dejarlos en Corvidhall. <b>El PDC es fuente horaria</b>: configurar NTP
       del nuevo PDC.</li>
 </ol>
 
 <h3 id="s64">6.4 Ambos DCs perdidos (escenario extremo)</h3>
 <ol class="steps">
-  <li>Rebuild ServerAD1 (VM, rápido): SO limpio → boot DSRM → restaurar el System State
-      <b>más nuevo disponible</b> desde backupserver1 (procedimiento §6.2 pasos 2–6,
+  <li>Rebuild Duskmoor (VM, rápido): SO limpio → boot DSRM → restaurar el System State
+      <b>más nuevo disponible</b> desde stacksire (procedimiento §6.2 pasos 2–6,
       autoritativo completo del dominio).</li>
-  <li>Promover ServerAD3 como réplica desde el primero (SO limpio; <b>no</b> restaurar
+  <li>Promover Corvidhall como réplica desde el primero (SO limpio; <b>no</b> restaurar
       su System State sobre SO comprometido).</li>
   <li>Verificación §7.1 completa + re-import DHCP en el segundo (§6.5).</li>
 </ol>
 <div class="callout warn"><span class="t">RPO</span>
 En este escenario el punto de restauración es la versión de System State en
-backupserver1 (~últimas 24 h): los cambios de AD de las últimas horas se pierden.</div>
+stacksire (~últimas 24 h): los cambios de AD de las últimas horas se pierden.</div>
 
 <h3 id="s65">6.5 DHCP roto / servidor DHCP perdido</h3>
 <p>Los backups diarios incluyen <code>C:\Windows\System32\dhcp\backup\</code>.
@@ -397,7 +393,7 @@ DHCP corre en <b>ambos</b> DCs: tras un restore regenerar la relación de failov
   <li>Elegir el DC con SYSVOL sano
       (<code>dfsrmig /getglobalstate</code>, eventos DFSR 1206/4102/5008).</li>
   <li>Restore de archivos de GPO desde UrBackup (§6.8) hacia
-      <code>C:\Windows\SYSVOL\sysvol\Example.test\Policies\</code>.</li>
+      <code>C:\Windows\SYSVOL\sysvol\fernwick.test\Policies\</code>.</li>
   <li>Si el daño se replicó: autoritativo DFSR de §6.2 paso 6 (solo SYSVOL; la AD DB queda igual).</li>
 </ol>
 
@@ -413,7 +409,7 @@ DHCP corre en <b>ambos</b> DCs: tras un restore regenerar la relación de failov
 
 <h3 id="s68">6.8 Descarga manual de una versión de System State (SSH)</h3>
 <pre><code># Ver el contenido del set:
-ls "/copias/datos/Serverad3/&lt;set&gt;/WindowsImageBackup/Serverad3/"
+ls "/copias/datos/corvidhall/&lt;set&gt;/WindowsImageBackup/corvidhall/"
 # Copiar a un share accesible por el DC (o usar la web UI).
 # Estructura requerida: WindowsImageBackup\&lt;nombreDC&gt;\Backup &lt;fecha&gt; &lt;hora&gt;\
 # wbadmin -backupTarget apunta a la carpeta QUE CONTIENE WindowsImageBackup</code></pre>
@@ -427,13 +423,13 @@ Get-Service NTDS,DNS,DHCPServer,DFSR,kdc   # Running en cada DC
 Get-ADDomain | fl Name,PDCEmulator,DomainMode
 Get-ADForest | fl ForestMode,SchemaMaster
 Get-ADUser -Filter * -ResultSetSize 1      # consulta OK
-nltest /sc_query:Example.test                    # secure channel OK</code></pre>
+nltest /sc_query:fernwick.test                    # secure channel OK</code></pre>
 <h3>7.2 SYSVOL / DFSR</h3>
 <pre><code>dfsrmig /getglobalstate                    # estado consistente
 Get-WinEvent -LogName "DFS Replication" -MaxEvents 20 | ? Id -in 1206,4102,5008
 # 0 instancias = sano</code></pre>
 <h3>7.3 DNS y DHCP</h3>
-<pre><code>Resolve-DnsName ServerAD1.Example.test           # responde contra ambos DCs
+<pre><code>Resolve-DnsName Duskmoor.fernwick.test           # responde contra ambos DCs
 Get-DnsServerZone | ft ZoneName,IsDsIntegrated
 Get-DhcpServerv4Scope                      # scopes presentes tras restore</code></pre>
 <h3>7.4 Prueba anual de DSRM (preventiva)</h3>
@@ -469,7 +465,7 @@ Get-DhcpServerv4Scope                      # scopes presentes tras restore</code
     <td>Configurar <code>default_dirs</code> del cliente en la UI</td></tr>
 <tr><td>Cliente 2.5.x no respalda contra server 2.4.x</td>
     <td>incompatibilidad de versiones</td>
-    <td>downgrade cliente a 2.4.11 (procedimiento 2026-12-17)</td></tr>
+    <td>downgrade cliente a 2.4.11 (verificado en producción)</td></tr>
 <tr><td><code>wbadmin: ubicación no admitida</code></td>
     <td>system state target no puede ser carpeta</td>
     <td><code>-backupTarget:C:</code> (volumen) + <code>AllowSSBToAnyVolume=1</code></td></tr>
@@ -497,20 +493,20 @@ Get-DhcpServerv4Scope                      # scopes presentes tras restore</code
 <h3>10.1 Puertos</h3>
 <table>
 <tr><th>Origen → Destino</th><th>Puerto</th><th>Uso</th></tr>
-<tr><td>DCs → backupserver1</td><td>TCP 55415</td><td>transferencia file backup</td></tr>
-<tr><td>backupserver1 → DCs</td><td>TCP 35623</td><td>control del cliente (modo LAN)</td></tr>
-<tr><td>Admin Linux → backupserver1</td><td>TCP 22</td><td>operación del server</td></tr>
+<tr><td>DCs → stacksire</td><td>TCP 55415</td><td>transferencia file backup</td></tr>
+<tr><td>stacksire → DCs</td><td>TCP 35623</td><td>control del cliente (modo LAN)</td></tr>
+<tr><td>Admin Linux → stacksire</td><td>TCP 22</td><td>operación del server</td></tr>
 <tr><td>Admin Linux → DCs</td><td>TCP 5986</td><td>conector WinRM HTTPS (Kerberos)</td></tr>
 <tr><td>DC ↔ DC</td><td>RPC/AD</td><td>replicación, DFSR, ADWS</td></tr>
 </table>
 
 <h3>10.2 Tareas programadas</h3>
 <pre><code>DR-SysStateBackup (SYSTEM, más alto)
-  AD3 20:00 → C:\Scripts\sysstate_daily.cmd
+  Corvidhall 20:00 → C:\Scripts\sysstate_daily.cmd
       wbadmin start systemstatebackup -backupTarget:C: -quiet
       timeout /t 30
       wbadmin delete systemstatebackup -backupTarget:C: -keepversions:7 -quiet
-  AD1 21:00 → ídem, keepversions:1
+  Duskmoor 21:00 → ídem, keepversions:1
   Log: C:\SysStateBackups\sysstate_task.log
   Registro: HKLM\SYSTEM\CurrentControlSet\Services\wbengine\
             SystemStateBackup\AllowSSBToAnyVolume = 1 (DWORD)</code></pre>
@@ -518,40 +514,15 @@ Get-DhcpServerv4Scope                      # scopes presentes tras restore</code
 <h3>10.3 Accesos (sin secretos — los secretos viven en el operador)</h3>
 <table>
 <tr><th>Destino</th><th>Cómo</th></tr>
-<tr><td>ServerAD3</td><td><code>winrm-connect exec windows-lab '...'</code> (Kerberos HTTPS, <code>operator@EXAMPLE.TEST</code>)</td></tr>
-<tr><td>ServerAD1</td><td><code>winrm-connect exec serverad1 '...'</code></td></tr>
-<tr><td>backupserver1</td><td><code>ssh root@192.0.2.27</code> (clave ED25519 agente, fp <code><huella del operador></code>)</td></tr>
-<tr><td>Web UI UrBackup</td><td><code>http://192.0.2.27:55414</code></td></tr>
-</table>
-
-<h3>10.4 Línea de tiempo (trazabilidad)</h3>
-<p>Registrar fecha por fecha los cambios de esta infraestructura de DR: alta de clientes,
-tareas programadas, correcciones y habilitaciones de features. Sin trazabilidad,
-en el desastre no se sabe qué versión del entorno se está restaurando.</p>
-
-<h2 id="s11"><span class="num">11</span>Mejoras pendientes (roadmap DR)</h2>
-<table>
-<tr><th>#</th><th>Mejora</th><th>Estado</th></tr>
-<tr><td>1</td><td><b>Off-site de backupserver1</b> (punto único restante): rsync nocturno de los
-    sets de los DCs (30–60 GB) a NAS remoto o disco rotativo offline.</td>
-    <td><span class="badge b-pend">PENDIENTE</span></td></tr>
-<tr><td>2</td><td><b>Retención de sets en backupserver1</b>: política definida (ej. fulls de DCs
-    ≥ 30 días; hoy default ~5 fulls).</td><td><span class="badge b-pend">PENDIENTE</span></td></tr>
-<tr><td>3</td><td><b>Upgrade server UrBackup a 2.5.27+</b> con ventana (habilita clientes 2.5.x).</td>
-    <td><span class="badge b-pend">PENDIENTE</span></td></tr>
-<tr><td>4</td><td><b>Monitoreo</b>: alerta diaria <code>lastbackup &gt; 24 h</code> y
-    <code>/copias/datos &lt; 100 GB</code> (zabbix ya existe como usuario).</td>
-    <td><span class="badge b-pend">PENDIENTE</span></td></tr>
-<tr><td>5</td><td><b>Prueba de restauración real</b> (restore de un archivo del SS a carpeta
-    temporal) — el DR no está probado hasta restaurar.</td>
-    <td><span class="badge b-pend">PENDIENTE</span></td></tr>
-<tr><td>6</td><td><b>Password DSRM</b> documentado en el gestor de secretos (no en este doc).</td>
-    <td><span class="badge b-pend">PENDIENTE</span></td></tr>
+<tr><td>Corvidhall</td><td><code>winrm-connect exec corvidhall '...'</code> (Kerberos HTTPS, <code>steward@FERNWICK.TEST</code>)</td></tr>
+<tr><td>Duskmoor</td><td><code>winrm-connect exec duskmoor '...'</code></td></tr>
+<tr><td>stacksire</td><td><code>ssh root@192.0.2.204</code> (clave ED25519 agente, fp <code><huella del operador></code>)</td></tr>
+<tr><td>Web UI UrBackup</td><td><code>http://192.0.2.204:55414</code></td></tr>
 </table>
 
 <p style="margin-top:50px;color:var(--mut);font-size:12px;border-top:1px solid var(--line);padding-top:16px">
 Runbook DR — Plantilla v1.0 · names ficticios .test · Basado en el procedimiento
-validado en producción 2026-12. Completar localmente y mantener actualizado.
+validado en producción <fecha>. Completar localmente y mantener actualizado.
 </p>
 </main>
 </div>
