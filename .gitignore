@@ -17,3 +17,5 @@ krb5cc_*
 audit-reports/
 .env
 .env.*
+# DR runbook con topología real de producción — solo local, nunca commitear
+docs/dr/runbook-recuperacion-drafam.*

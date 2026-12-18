@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Runbook DR — Dominio Example.test</title>
+<style>
+  :root{
+    --bg:#0b1120; --bg2:#101a30; --panel:#141f38; --line:#22304f;
+    --txt:#dbe4f5; --mut:#8ea0c0; --acc:#4fd1c5; --acc2:#63b3ed;
+    --warn:#f6c344; --dan:#fc8181; --ok:#68d391;
+    --code-bg:#0d1626; --mark:#2d3748;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--txt);
+    font:15px/1.65 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+  a{color:var(--acc);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{display:flex;min-height:100vh}
+  /* ---------- sidebar ---------- */
+  nav{width:290px;flex:0 0 290px;position:sticky;top:0;height:100vh;overflow-y:auto;
+    background:var(--bg2);border-right:1px solid var(--line);padding:24px 18px}
+  nav .logo{font-weight:700;font-size:15px;color:var(--acc);letter-spacing:.5px;
+    border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:14px}
+  nav .logo small{display:block;color:var(--mut);font-weight:400;margin-top:3px;font-size:11px}
+  nav ol{list-style:none;margin:0;padding:0;counter-reset:sec}
+  nav li{margin:2px 0}
+  nav a{display:block;color:var(--mut);font-size:12.5px;padding:5px 10px;border-radius:6px;
+    border-left:2px solid transparent}
+  nav a:hover{background:var(--panel);color:var(--txt);text-decoration:none}
+  nav a.lvl2{padding-left:22px;font-size:11.5px}
+  nav .lvl1>a{color:var(--txt);font-weight:600;margin-top:6px}
+  /* ---------- main ---------- */
+  main{flex:1;min-width:0;padding:34px 48px 80px;max-width:1060px}
+  header.doc{border-bottom:2px solid var(--acc);padding-bottom:20px;margin-bottom:30px}
+  header.doc h1{margin:0 0 8px;font-size:27px;color:#fff}
+  header.doc .meta{color:var(--mut);font-size:13px}
+  header.doc .meta b{color:var(--acc2)}
+  h2{color:#fff;font-size:21px;margin:42px 0 14px;padding-bottom:8px;
+    border-bottom:1px solid var(--line);counter-increment:h2}
+  h2 .num{color:var(--acc);margin-right:8px}
+  h3{color:var(--acc2);font-size:16.5px;margin:28px 0 10px}
+  p{margin:10px 0}
+  ul,ol{margin:8px 0;padding-left:24px}
+  li{margin:4px 0}
+  li::marker{color:var(--acc)}
+  code{font-family:Consolas,Menlo,monospace;font-size:13px;background:var(--code-bg);
+    color:#a5d6ff;padding:1px 6px;border-radius:5px;border:1px solid var(--line)}
+  pre{background:var(--code-bg);border:1px solid var(--line);border-left:3px solid var(--acc);
+    border-radius:8px;padding:14px 16px;overflow-x:auto;margin:12px 0}
+  pre code{background:none;border:none;padding:0;color:#c9e3ff;font-size:12.5px;line-height:1.6}
+  .lbl{color:var(--mut);font-size:11px;letter-spacing:1px;text-transform:uppercase;
+    margin-bottom:-4px}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13.5px}
+  th{background:var(--panel);color:var(--acc);text-align:left;font-weight:600;
+    padding:9px 12px;border:1px solid var(--line)}
+  td{padding:8px 12px;border:1px solid var(--line);vertical-align:top}
+  tr:nth-child(even) td{background:rgba(255,255,255,.015)}
+  tr:hover td{background:rgba(79,209,197,.05)}
+  .callout{border-radius:8px;padding:14px 18px;margin:16px 0;font-size:14px;
+    border:1px solid var(--line);border-left-width:4px}
+  .callout .t{font-weight:700;letter-spacing:.3px;display:block;margin-bottom:4px;font-size:13px}
+  .warn{background:rgba(246,195,68,.07);border-left-color:var(--warn)}
+  .warn .t{color:var(--warn)}
+  .dan{background:rgba(252,129,129,.07);border-left-color:var(--dan)}
+  .dan .t{color:var(--dan)}
+  .ok{background:rgba(104,211,145,.07);border-left-color:var(--ok)}
+  .ok .t{color:var(--ok)}
+  .info{background:rgba(99,179,237,.06);border-left-color:var(--acc2)}
+  .info .t{color:var(--acc2)}
+  .badge{display:inline-block;font-size:11px;font-weight:700;padding:2px 9px;
+    border-radius:20px;letter-spacing:.4px}
+  .b-ok{background:rgba(104,211,145,.15);color:var(--ok)}
+  .b-pend{background:rgba(246,195,68,.15);color:var(--warn)}
+  .steps{counter-reset:st;margin:14px 0;padding-left:0;list-style:none}
+  .steps>li{counter-increment:st;position:relative;padding:10px 14px 10px 52px;
+    background:var(--panel);border:1px solid var(--line);border-radius:8px;margin:9px 0}
+  .steps>li::before{content:counter(st);position:absolute;left:12px;top:12px;
+    width:26px;height:26px;border-radius:50%;background:var(--acc);color:#0b1120;
+    font-weight:700;display:flex;align-items:center;justify-content:center;font-size:13px}
+  .steps>li b:first-child{color:#fff}
+  .ascii{background:var(--code-bg);border:1px dashed var(--line);border-radius:8px;
+    padding:16px;font-family:Consolas,monospace;font-size:12px;color:var(--acc2);
+    white-space:pre;overflow-x:auto;line-height:1.5}
+  .toplink{position:fixed;bottom:22px;right:26px;background:var(--panel);
+    border:1px solid var(--line);color:var(--acc);border-radius:8px;padding:7px 12px;
+    font-size:12px;z-index:9}
+  .toplink:hover{text-decoration:none;background:var(--acc);color:#0b1120}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media (max-width:1100px){nav{display:none}main{padding:24px}}
+  @media print{
+    nav,.toplink{display:none}
+    body{background:#fff;color:#111}
+    main{max-width:none;padding:0}
+    h1,h2,h3{color:#000}
+    pre,td,th,code,.callout,.steps>li,.ascii{background:#f5f5f5;color:#111;border-color:#ccc}
+    pre code{color:#111}
+    tr:nth-child(even) td{background:#fafafa}
+    a{color:#06c}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<nav>
+  <div class="logo">RUNBOOK DR · Plantilla<small>Recuperación ante desastres · DCs + UrBackup</small></div>
+  <ol>
+    <li class="lvl1"><a href="#s1">1. Objetivo y alcance</a></li>
+    <li class="lvl1"><a href="#s2">2. Arquitectura de referencia</a></li>
+    <li><a class="lvl2" href="#s21">2.1 Domain Controllers</a></li>
+    <li><a class="lvl2" href="#s22">2.2 Cadena de backups</a></li>
+    <li><a class="lvl2" href="#s23">2.3 Evidencia verificada</a></li>
+    <li class="lvl1"><a href="#s3">3. Datos críticos y ubicación</a></li>
+    <li class="lvl1"><a href="#s4">4. Preparación previa</a></li>
+    <li class="lvl1"><a href="#s5">5. Verificación semanal</a></li>
+    <li class="lvl1"><a href="#s6">6. Escenarios de recuperación</a></li>
+    <li><a class="lvl2" href="#s61">6.1 Objeto borrado (Papelera)</a></li>
+    <li><a class="lvl2" href="#s62">6.2 Ransomware — autoritativo</a></li>
+    <li><a class="lvl2" href="#s63">6.3 Un DC muerto</a></li>
+    <li><a class="lvl2" href="#s64">6.4 Ambos DCs perdidos</a></li>
+    <li><a class="lvl2" href="#s65">6.5 DHCP</a></li>
+    <li><a class="lvl2" href="#s66">6.6 SYSVOL / GPO</a></li>
+    <li><a class="lvl2" href="#s67">6.7 Restore de archivos / attach</a></li>
+    <li><a class="lvl2" href="#s68">6.8 System State manual</a></li>
+    <li class="lvl1"><a href="#s7">7. Verificación post-recuperación</a></li>
+    <li class="lvl1"><a href="#s8">8. Reglas duras</a></li>
+    <li class="lvl1"><a href="#s9">9. Troubleshooting</a></li>
+    <li class="lvl1"><a href="#s10">10. Anexos</a></li>
+    <li class="lvl1"><a href="#s11">11. Mejoras pendientes</a></li>
+  </ol>
+</nav>
+
+<main>
+<header class="doc">
+  <h1>🛡 Runbook de Recuperación ante Desastres — Plantilla (nombres ficticios .test)</h1>
+  <div class="meta">
+    Documento operativo · <b>Revisión &lt;fecha&gt;</b> ·
+    Plantilla con <b>nombres ficticios</b> (convention <code>.test</code> · IPs RFC 5737) ·
+    completar en una copia LOCAL con la topología real (no versionar la real)<br>
+    Base: procedimiento validado en producción (2026-12)
+  </div>
+</header>
+
+<div class="callout dan">
+  <span class="t">REGLA DE ORO</span>
+  En un desastre, ejecutar solo lo que este runbook indica, en el orden indicado, y
+  verificar cada paso antes de continuar. Nunca improvisar sobre Active Directory en producción.
+</div>
+
+<h2 id="s1"><span class="num">1</span>Objetivo y alcance</h2>
+<p>Permite recuperar la infraestructura de identidad del dominio <b>Example.test</b> frente a:
+pérdida de un DC, corrupción lógica de Active Directory, ransomware con replicación al
+bosque, borrado masivo de objetos y fallas de SYSVOL/DHCP/DNS.</p>
+<p><b>Cubre:</b> Active Directory (NTDS.dit), SYSVOL/GPOs, DNS AD-integrado, DHCP,
+configuración del sistema de los DCs (System State) y la cadena de backups UrBackup.
+<b>No cubre:</b> servidores miembros (cada uno con su tratamiento), backupserver1 como
+máquina (§11) ni la replicación hacia RAFAM provincial.</p>
+
+<h2 id="s2"><span class="num">2</span>Arquitectura de referencia</h2>
+<h3 id="s21">2.1 Domain Controllers</h3>
+<table>
+<tr><th></th><th>ServerAD3</th><th>ServerAD1</th></tr>
+<tr><td><b>FQDN / IP</b></td><td>ServerAD3.Example.test · 192.0.2.11</td><td>ServerAD1.Example.test · 192.0.2.12</td></tr>
+<tr><td><b>SO</b></td><td>Windows Server 2019 Standard</td><td>Windows Server 2019 Datacenter</td></tr>
+<tr><td><b>Hardware</b></td><td><b>Físico</b> (RAID SAS (genérico), 998 GB)</td><td><b>VM KVM/VirtIO</b> (disco 99 GB)</td></tr>
+<tr><td><b>Roles</b></td><td>AD DS, DNS, DHCP, File/SYSVOL, DFS-N, FSRM (idle)</td><td>AD DS, DNS, DHCP, File/SYSVOL, Windows-Server-Backup</td></tr>
+<tr><td><b>FSMO</b></td><td>—</td><td><b>Todos</b> (PDC · RID · Infra · Schema · Naming)</td></tr>
+<tr><td><b>Fuente horaria</b></td><td>—</td><td>PDC = time source del dominio</td></tr>
+<tr><td><b>UrBackup</b></td><td>client id 1536 <code>Serverad3</code></td><td>client id 1537 <code>ServerAD1</code></td></tr>
+<tr><td><b>Tarea System State</b></td><td><code>DR-SysStateBackup</code> 20:00 (keep 7 locales)</td><td><code>DR-SysStateBackup</code> 21:00 (keep 1 local)</td></tr>
+</table>
+<ul>
+  <li>Dominio/forest <code>Example.test</code> · nivel funcional <b>2008R2</b> · Tombstone <b>180 días</b>.</li>
+  <li><b>AD Recycle Bin: habilitado &lt;fecha&gt;</b> (uso en §6.1).</li>
+  <li>Sin AD CS · sin datos de archivo en los DCs (solo SYSVOL) ·
+      zonas DNS reales <b>AD-integradas</b> (viajan con la AD DB).</li>
+</ul>
+
+<h3 id="s22">2.2 Cadena de backups</h3>
+<div class="ascii">[wbadmin System State]              [UrBackup file backup]
+  AD3 20:00 · AD1 21:00      →       ventana 22:00–05:30
+  C:\WindowsImageBackup              SYSVOL + DHCP + WindowsImageBackup
+  (staging local)                        │
+                                         ▼
+                                  backupserver1 192.0.2.27
+                                  /copias/datos/Serverad3|ServerAD1/
+                                  5.5 TB · verificar espacio libre mensualmente</div>
+<ul>
+  <li>Servidor UrBackup <b>backupserver1</b>, web UI <code>http://192.0.2.27:55414</code>, server <b>2.4.13</b>.</li>
+  <li><span class="badge b-ok">REGLA</span> Versión de cliente <b>NUNCA</b> mayor a la del server
+      (2.4.11 en ambos DCs; un 2.5.x sobre server 2.4.x no respalda y falla sin errores claros).</li>
+  <li>Retención server (defaults por cliente): <b>2–5 fulls</b> de archivos, 2–10 incrementales
+      → ~5 días de puntos de restauración por cliente.</li>
+  <li>Staging local: AD3 conserva 7 versiones (~14 GB c/u, 864 GB libres);
+      AD1 conserva <b>1</b> (disco 99 GB, ~45 libres) — el histórico de AD1 vive solo en backupserver1.</li>
+  <li>CA de los listeners WinRM: <code>Example.test-WIN-FOREST-CA</code> (root self-signed, vence 2036-01-16).</li>
+</ul>
+
+<h3 id="s23">2.3 Registro de evidencia (completar con datos propios)</h3>
+<table>
+<tr><th>Set en backupserver1</th><th>Contenido</th><th>Tamaño</th><th>Verificado</th></tr>
+<tr><td><code>/copias/datos/&lt;cliente&gt;/&lt;set&gt;/</code></td>
+    <td>SYSVOL + DHCP + WindowsImageBackup (SS &lt;fecha&gt;)</td><td>&lt;GB&gt;</td><td>&lt;fecha&gt;</td></tr>
+</table>
+<div class="callout ok"><span class="t">MANTENER ACTUALIZADO</span>
+Cada set subido y verificado es la prueba de que la cadena de backup funciona.
+Un DR sin evidencia reciente es un DR de mentira.</div>
+
+<h2 id="s3"><span class="num">3</span>Datos críticos y dónde viven</h2>
+<table>
+<tr><th>Dato</th><th>Ubicación</th><th>Viaja en</th></tr>
+<tr><td><b>NTDS.dit</b> (usuarios, grupos, equipos, DNS AD-int.)</td>
+    <td><code>C:\Windows\NTDS\ntds.dit</code></td><td>System State (VSS, consistente)</td></tr>
+<tr><td>SYSVOL / GPOs / scripts</td><td><code>C:\Windows\SYSVOL\sysvol</code></td>
+    <td>System State + file backup</td></tr>
+<tr><td>DHCP</td><td><code>C:\Windows\System32\dhcp\backup\</code> (auto cada 60 min)</td>
+    <td>file backup + System State</td></tr>
+<tr><td>Registro, boot, EFI, COM+</td><td>sistema</td><td>System State</td></tr>
+<tr><td>Shares SMB</td><td>registro (LanmanServer)</td><td>System State</td></tr>
+<tr><td>Certificados DC (Kerberos auth)</td><td>store de máquina, autoenroll</td>
+    <td>se re-enrollan tras rebuild</td></tr>
+</table>
+
+<h2 id="s4"><span class="num">4</span>Preparación previa (checklist de acceso)</h2>
+<ul>
+  <li>☐ Ticket Kerberos válido: <code>klist</code> (vence ~18:50; renovar
+      <code>kinit -F operator@EXAMPLE.TEST</code>).</li>
+  <li>☐ Conector: <code>winrm-connect test windows-lab</code> y
+      <code>winrm-connect test serverad1</code> → <code>success</code>.</li>
+  <li>☐ SSH a backupserver1 (clave del agente, §10.3).</li>
+  <li>☐ Web UI UrBackup con usuario permisos <code>all</code> (ej. <code>seguridad</code>).</li>
+  <li>☐ <b>Password DSRM de cada DC</b> — no se documenta acá; el operador debe
+      conocerlo <i>antes</i> de necesitarlo. Probar anualmente (§7.4).</li>
+  <li>☐ Espacio en <code>/copias/datos</code> ≥ 100 GB libres.</li>
+</ul>
+
+<h2 id="s5"><span class="num">5</span>Verificación semanal de que "está andando"</h2>
+<table>
+<tr><th>Check</th><th>Comando</th><th>Esperado</th></tr>
+<tr><td>Servicio cliente</td><td><code>winrm-connect exec &lt;alias&gt; 'Get-Service UrBackupClientBackend'</code></td><td>Running</td></tr>
+<tr><td>Tarea wbadmin</td><td><code>schtasks /query /tn "DR-SysStateBackup" /v /fo LIST</code></td><td>ejecución &lt; 24 h, resultado 0</td></tr>
+<tr><td>Versión SS local</td><td><code>wbadmin get versions -backupTarget:C:</code></td><td>≥ 1 versión &lt; 24 h</td></tr>
+<tr><td>Backup UrBackup del día</td><td>web UI o BD del server (<code>lastbackup</code>)</td><td>dentro de ventana nocturna</td></tr>
+<tr><td>Espacio staging</td><td>explorar volumen C:</td><td>AD1 ≥ 15 GB · AD3 ≥ 30 GB</td></tr>
+<tr><td>Espacio backupserver1</td><td><code>df -h /copias/datos</code></td><td>≥ 100 GB libres</td></tr>
+</table>
+<p class="lbl">Logs</p>
+<ul>
+  <li>DC: <code>C:\Program Files\UrBackup\debug.log</code> ·
+      <code>C:\SysStateBackups\sysstate_task.log</code></li>
+  <li>Server: <code>/var/log/urbackup.log</code></li>
+</ul>
+
+<h2 id="s6"><span class="num">6</span>Escenarios de recuperación</h2>
+<div class="callout info"><span class="t">ORDEN DE LECTURA</span>
+De menor a mayor gravedad (6.1 → 6.7). Los escenarios 6.2, 6.3 y 6.4 comparten el paso
+previo «descargar el System State desde backupserver1» (§6.8).</div>
+
+<h3 id="s61">6.1 Objeto(s) borrado(s) por error — Papelera de AD Recycle Bin</h3>
+<p><b>Síntoma:</b> falta un usuario/grupo/OU (borrado puntual o masivo moderado).</p>
+<ol class="steps">
+  <li>Recuperar con PowerShell desde cualquier DC:
+<pre><code># Listar objetos borrados
+Get-ADObject -Filter 'isDeleted -eq $true -and isRecycled -eq $false' `
+  -IncludeDeletedObjects -Properties lastKnownParent, whenDeleted |
+  Sort-Object whenDeleted -Descending | Select-Object -First 20 Name, whenDeleted
+
+# Restaurar uno (recupera lastKnownParent y links)
+Get-ADObject -Filter {samAccountName -eq "usuario_X"} -IncludeDeletedObjects |
+  Restore-ADObject</code></pre></li>
+  <li>Verificar: el objeto reaparece con sus atributos; forzar replicación
+      <code>repadmin /syncall /AdeP</code> y revisar el otro DC.</li>
+</ol>
+<div class="callout warn"><span class="t">LÍMITES</span>
+Válido dentro del tombstone (180 días). Objetos ya «recycled» (isRecycled=true)
+requieren restore autoritativo (§6.2, alcance parcial).</div>
+
+<h3 id="s62">6.2 Ransomware / corrupción lógica de AD — Restore autoritativo completo</h3>
+<div class="callout dan"><span class="t">ATENCIÓN</span>
+La corrupción se replica a ambos DCs: está en los dos. Este procedimiento descarta
+<b>todo</b> cambio de AD posterior a la versión elegida (usuarios, passwords, GPOs…).
+Elegir la versión más nueva posible <b>antes del ataque</b>. Alcance máximo: 180 días.
+Si además del AD el <b>SO</b> quedó comprometido, preferir rebuild (§6.3): el System State
+también contiene el sistema que fue cifrado.</div>
+
+<ol class="steps">
+  <li><b>Elegir la versión</b> — en backupserver1:
+<pre><code>sqlite3 -readonly /var/urbackup/backup_server.db \
+  "SELECT name,lastbackup FROM clients WHERE id IN (1536,1537);"
+ls /copias/datos/Serverad3/    # sets &lt;fecha&gt;-&lt;hora&gt;</code></pre>
+Cada set contiene subdirs <code>WindowsImageBackup\&lt;DC&gt;\Backup &lt;fecha&gt; &lt;hora&gt;\</code>.
+Los IDs de versión de wbadmin están en UTC.</li>
+
+  <li><b>Bajar el System State al DC</b> — web UI UrBackup:
+      <i>Backups → &lt;cliente&gt; → set correcto → File Restore → marcar
+      <code>WindowsImageBackup</code> → Restore → destino original</i>.
+      Verificar estructura completa (catálogo + <code>.vhdx</code>).</li>
+
+  <li><b>Boot en DSRM</b> — en el DC a restaurar (elegir el de la versión más nueva;
+      <b>apagar el otro DC</b> para que no re-replique lo corrupto):
+<pre><code>bcdedit /set {default} safeboot dsrepair
+Restart-Computer -Force</code></pre>
+Login como <code>.\Administrator</code> + password DSRM.</li>
+
+  <li><b>Recovery no-autoritativo primero</b>:
+<pre><code>wbadmin get versions -backupTarget:C:\WindowsImageBackup
+wbadmin start systemstaterecovery -version:&lt;MM/DD/AAAA-HH:MM&gt; ^
+  -backupTarget:C:\WindowsImageBackup -restoreSysvol -quiet</code></pre>
+(<code>-restoreSysvol</code> deja SYSVOL listo para el paso autoritativo).
+Al terminar <b>no reinicia solo</b>: continuar en DSRM.</li>
+
+  <li><b>Autoritativo de la base AD</b> (aún en DSRM):
+<pre><code>ntdsutil
+  activate instance NTDS
+  authoritative restore
+    restore subtree "DC=Example.test,DC=..."
+    quit
+  quit</code></pre>
+Subtree del dominio entero = revertir todo al punto del backup. Alcance parcial:
+<code>restore subtree "OU=...,DC=..."</code>.</li>
+
+  <li><b>SYSVOL autoritativo (DFSR)</b> — mismo DC, mismo DSRM:
+      marcar el objeto DFSRSubscription del <i>Domain System Volume</i> con
+      <code>msDFSR-Enabled=FALSE</code> → <code>dfsrdiag pollad</code> →
+      volver a <code>msDFSR-Enabled=TRUE</code> → <code>dfsrdiag pollad</code>.
+      (Doble pollad: este DC queda miembro autoritativo de SYSVOL y replica al resto.)</li>
+
+  <li><b>Reboot normal + replicar</b>:
+<pre><code>bcdedit /deletevalue {default} safeboot
+shutdown -r -t 0
+repadmin /syncall /AdeP</code></pre>
+Re-conectar el otro DC y verificar convergencia con la versión restaurada.</li>
+
+  <li><b>Verificación post-restore</b>: §7.1 completa. Revisar <code>whenChanged</code>
+      de objetos críticos y persistencia del ransomware en el SO.</li>
+</ol>
+
+<h3 id="s63">6.3 Un DC muerto / irrecuperable</h3>
+<p><b>Caso A — muere ServerAD3</b> (sin FSMO): el dominio sigue en ServerAD1.</p>
+<ol class="steps">
+  <li>Verificar ServerAD1 sano (§7.1).</li>
+  <li>Metadata cleanup del DC muerto:
+<pre><code>ntdsutil "metadata cleanup" "remove selected server"</code></pre>
+(o ADUC: eliminar el objeto computer del DC — limpia DNS y links en 2008R2+).</li>
+  <li>Rebuild: reinstalar SO con mismo nombre/IP (físico) o crear VM.
+      <span class="badge b-ok">PREFERIDO</span> promover un DC <b>nuevo con otro nombre</b>
+      y limpiar el viejo — evita restaurar sobre SO posiblemente comprometido.</li>
+  <li>Promover réplica (la data fluye de ServerAD1):
+<pre><code>Install-ADDSDomainController -DomainName Example.test ...</code></pre>
+Reinicializar DHCP (§6.5), verificar autoenroll del cert Kerberos.</li>
+  <li>Reinstalar cliente UrBackup 2.4.11 + re-config (§6.7 attach).</li>
+</ol>
+<p><b>Caso B — muere ServerAD1</b> (FSMO):</p>
+<ol class="steps">
+  <li>ServerAD3 opera el dominio. Migrar/seize FSMO:
+<pre><code>Move-ADDirectoryServerOperationMasterRole "ServerAD3" `
+  -OperationMasterRole 0,1,2,3,4
+# si ServerAD1 no vuelve: agregar -Force (seize)</code></pre></li>
+  <li>Metadata cleanup (igual que caso A).</li>
+  <li>Rebuild: es VM → crear VM nueva (mismo o nuevo nombre), promover como réplica,
+      devolver roles o dejarlos en AD3. <b>El PDC es fuente horaria</b>: configurar NTP
+      del nuevo PDC.</li>
+</ol>
+
+<h3 id="s64">6.4 Ambos DCs perdidos (escenario extremo)</h3>
+<ol class="steps">
+  <li>Rebuild ServerAD1 (VM, rápido): SO limpio → boot DSRM → restaurar el System State
+      <b>más nuevo disponible</b> desde backupserver1 (procedimiento §6.2 pasos 2–6,
+      autoritativo completo del dominio).</li>
+  <li>Promover ServerAD3 como réplica desde el primero (SO limpio; <b>no</b> restaurar
+      su System State sobre SO comprometido).</li>
+  <li>Verificación §7.1 completa + re-import DHCP en el segundo (§6.5).</li>
+</ol>
+<div class="callout warn"><span class="t">RPO</span>
+En este escenario el punto de restauración es la versión de System State en
+backupserver1 (~últimas 24 h): los cambios de AD de las últimas horas se pierden.</div>
+
+<h3 id="s65">6.5 DHCP roto / servidor DHCP perdido</h3>
+<p>Los backups diarios incluyen <code>C:\Windows\System32\dhcp\backup\</code>.
+Restaurar en el DC:</p>
+<pre><code>net stop dhcpserver
+xcopy "\\ruta\del\backup\dhcp\backup" "C:\Windows\System32\dhcp\backup\" /E /Y
+net start dhcpserver</code></pre>
+<p>Preferible export/import explícito (incluye todo el config):</p>
+<pre><code>:: Export (DC origen)
+netsh dhcp server export C:\Temp\dhcp.exp all
+:: Import (DC destino)
+netsh dhcp server import C:\Temp\dhcp.exp all</code></pre>
+<div class="callout info"><span class="t">FAILOVER</span>
+DHCP corre en <b>ambos</b> DCs: tras un restore regenerar la relación de failover
+(MMC DHCP → configurar failover).</div>
+
+<h3 id="s66">6.6 SYSVOL / GPO dañado (sin tocar AD)</h3>
+<ol class="steps">
+  <li>Elegir el DC con SYSVOL sano
+      (<code>dfsrmig /getglobalstate</code>, eventos DFSR 1206/4102/5008).</li>
+  <li>Restore de archivos de GPO desde UrBackup (§6.8) hacia
+      <code>C:\Windows\SYSVOL\sysvol\Example.test\Policies\</code>.</li>
+  <li>Si el daño se replicó: autoritativo DFSR de §6.2 paso 6 (solo SYSVOL; la AD DB queda igual).</li>
+</ol>
+
+<h3 id="s67">6.7 Restauración de archivos genérica desde UrBackup</h3>
+<ol class="steps">
+  <li>Web UI → <i>Backups → &lt;cliente&gt;</i> → set por fecha.</li>
+  <li><i>File Restore</i> → navegar → marcar → <i>Restore</i> a destino original o temporal.</li>
+  <li><b>Attach de un DC reconstruido:</b> instalar cliente 2.4.11, dejar que el server
+      lo descubra, re-configurar paths por cliente (SYSVOL, DHCP, WindowsImageBackup,
+      modo internet OFF). Si el nuevo client-id difiere, configurar los paths en la
+      nueva entrada.</li>
+</ol>
+
+<h3 id="s68">6.8 Descarga manual de una versión de System State (SSH)</h3>
+<pre><code># Ver el contenido del set:
+ls "/copias/datos/Serverad3/&lt;set&gt;/WindowsImageBackup/Serverad3/"
+# Copiar a un share accesible por el DC (o usar la web UI).
+# Estructura requerida: WindowsImageBackup\&lt;nombreDC&gt;\Backup &lt;fecha&gt; &lt;hora&gt;\
+# wbadmin -backupTarget apunta a la carpeta QUE CONTIENE WindowsImageBackup</code></pre>
+
+<h2 id="s7"><span class="num">7</span>Verificación post-recuperación</h2>
+<h3>7.1 Sanidad del dominio</h3>
+<pre><code>repadmin /replsummary                      # 0 errores, latencias normales
+repadmin /showrepl * /csv                  # parsing por posición (ver notas)
+dcdiag /v /e /q                            # sin errores críticos
+Get-Service NTDS,DNS,DHCPServer,DFSR,kdc   # Running en cada DC
+Get-ADDomain | fl Name,PDCEmulator,DomainMode
+Get-ADForest | fl ForestMode,SchemaMaster
+Get-ADUser -Filter * -ResultSetSize 1      # consulta OK
+nltest /sc_query:Example.test                    # secure channel OK</code></pre>
+<h3>7.2 SYSVOL / DFSR</h3>
+<pre><code>dfsrmig /getglobalstate                    # estado consistente
+Get-WinEvent -LogName "DFS Replication" -MaxEvents 20 | ? Id -in 1206,4102,5008
+# 0 instancias = sano</code></pre>
+<h3>7.3 DNS y DHCP</h3>
+<pre><code>Resolve-DnsName ServerAD1.Example.test           # responde contra ambos DCs
+Get-DnsServerZone | ft ZoneName,IsDsIntegrated
+Get-DhcpServerv4Scope                      # scopes presentes tras restore</code></pre>
+<h3>7.4 Prueba anual de DSRM (preventiva)</h3>
+<ol class="steps">
+  <li>Ventana de mantenimiento: <code>bcdedit /set {default} safeboot dsrepair</code>
+      → reboot → login <code>.\Administrator</code> con password DSRM.
+      Si entra, el password es correcto.</li>
+  <li>Volver: <code>bcdedit /deletevalue {default} safeboot</code> → reboot.</li>
+  <li>Documentar quién/cuándo. Si falla: reset
+      (<code>ntdsutil "set dsrm password"</code>) y re-probar.</li>
+</ol>
+
+<h2 id="s8"><span class="num">8</span>Reglas y restricciones duras</h2>
+<ol>
+  <li><b>Tombstone 180 días:</b> una versión de System State más vieja que 180 días
+      <b>no puede</b> usarse para restore autoritativo. Restaurar más viejo = promover
+      DC nuevo limpio y reconstruir, no restaurar.</li>
+  <li><b>Versión cliente UrBackup ≤ server</b> (2.4.x sobre 2.4.13). Tras upgrade
+      del server a 2.5.x se pueden subir los clientes.</li>
+  <li><b>Modo internet OFF</b> en ambos DCs (IP público muerto + cifrado no
+      habilitado en el server).</li>
+  <li>No editar <code>/var/urbackup/*.db</code> con <code>urbackupsrv</code> corriendo.</li>
+  <li>Nunca restaurar un System State sobre un SO que se sabe comprometido:
+      reconstruir y promover (el SO venía dentro del backup).</li>
+  <li>Toda restauración en AD: documentar versión, hora, operador y resultado.</li>
+</ol>
+
+<h2 id="s9"><span class="num">9</span>Troubleshooting conocido</h2>
+<table>
+<tr><th>Síntoma</th><th>Causa</th><th>Acción</th></tr>
+<tr><td><code>Constructing of filelist failed: no backup dirs</code></td>
+    <td>paths por cliente vacíos en el server</td>
+    <td>Configurar <code>default_dirs</code> del cliente en la UI</td></tr>
+<tr><td>Cliente 2.5.x no respalda contra server 2.4.x</td>
+    <td>incompatibilidad de versiones</td>
+    <td>downgrade cliente a 2.4.11 (procedimiento 2026-12-17)</td></tr>
+<tr><td><code>wbadmin: ubicación no admitida</code></td>
+    <td>system state target no puede ser carpeta</td>
+    <td><code>-backupTarget:C:</code> (volumen) + <code>AllowSSBToAnyVolume=1</code></td></tr>
+<tr><td><code>wbadmin delete</code> no encuentra versiones</td>
+    <td>carrera con cierre del catálogo</td>
+    <td><code>timeout /t 30</code> antes del delete (ya aplicado en ambos)</td></tr>
+<tr><td>wbadmin abre GUI y no hace nada</td>
+    <td>falta feature Windows-Server-Backup</td>
+    <td><code>Install-WindowsFeature Windows-Server-Backup</code></td></tr>
+<tr><td><code>VSS_E_INSUFFICIENT_STORAGE</code></td>
+    <td>sin espacio para snapshot</td>
+    <td>liberar espacio (~40 GB libres en DCs alcanza)</td></tr>
+<tr><td><code>Error while enumerating DC user groups: 234</code></td>
+    <td>bug conocido del indexado en DCs</td>
+    <td>benigno, no bloquea (verificado 18/12)</td></tr>
+<tr><td>Backup no arranca pese a cola vacía</td>
+    <td>job colgado o versión incompatible</td>
+    <td>revisar cadena y versiones cliente/server</td></tr>
+<tr><td>Ventana nocturna no alcanza</td>
+    <td>cola saturada (20 clientes)</td>
+    <td>backup manual desde UI / revisar clientes pesados</td></tr>
+</table>
+
+<h2 id="s10"><span class="num">10</span>Anexos</h2>
+<h3>10.1 Puertos</h3>
+<table>
+<tr><th>Origen → Destino</th><th>Puerto</th><th>Uso</th></tr>
+<tr><td>DCs → backupserver1</td><td>TCP 55415</td><td>transferencia file backup</td></tr>
+<tr><td>backupserver1 → DCs</td><td>TCP 35623</td><td>control del cliente (modo LAN)</td></tr>
+<tr><td>Admin Linux → backupserver1</td><td>TCP 22</td><td>operación del server</td></tr>
+<tr><td>Admin Linux → DCs</td><td>TCP 5986</td><td>conector WinRM HTTPS (Kerberos)</td></tr>
+<tr><td>DC ↔ DC</td><td>RPC/AD</td><td>replicación, DFSR, ADWS</td></tr>
+</table>
+
+<h3>10.2 Tareas programadas</h3>
+<pre><code>DR-SysStateBackup (SYSTEM, más alto)
+  AD3 20:00 → C:\Scripts\sysstate_daily.cmd
+      wbadmin start systemstatebackup -backupTarget:C: -quiet
+      timeout /t 30
+      wbadmin delete systemstatebackup -backupTarget:C: -keepversions:7 -quiet
+  AD1 21:00 → ídem, keepversions:1
+  Log: C:\SysStateBackups\sysstate_task.log
+  Registro: HKLM\SYSTEM\CurrentControlSet\Services\wbengine\
+            SystemStateBackup\AllowSSBToAnyVolume = 1 (DWORD)</code></pre>
+
+<h3>10.3 Accesos (sin secretos — los secretos viven en el operador)</h3>
+<table>
+<tr><th>Destino</th><th>Cómo</th></tr>
+<tr><td>ServerAD3</td><td><code>winrm-connect exec windows-lab '...'</code> (Kerberos HTTPS, <code>operator@EXAMPLE.TEST</code>)</td></tr>
+<tr><td>ServerAD1</td><td><code>winrm-connect exec serverad1 '...'</code></td></tr>
+<tr><td>backupserver1</td><td><code>ssh root@192.0.2.27</code> (clave ED25519 agente, fp <code><huella del operador></code>)</td></tr>
+<tr><td>Web UI UrBackup</td><td><code>http://192.0.2.27:55414</code></td></tr>
+</table>
+
+<h3>10.4 Línea de tiempo (trazabilidad)</h3>
+<p>Registrar fecha por fecha los cambios de esta infraestructura de DR: alta de clientes,
+tareas programadas, correcciones y habilitaciones de features. Sin trazabilidad,
+en el desastre no se sabe qué versión del entorno se está restaurando.</p>
+
+<h2 id="s11"><span class="num">11</span>Mejoras pendientes (roadmap DR)</h2>
+<table>
+<tr><th>#</th><th>Mejora</th><th>Estado</th></tr>
+<tr><td>1</td><td><b>Off-site de backupserver1</b> (punto único restante): rsync nocturno de los
+    sets de los DCs (30–60 GB) a NAS remoto o disco rotativo offline.</td>
+    <td><span class="badge b-pend">PENDIENTE</span></td></tr>
+<tr><td>2</td><td><b>Retención de sets en backupserver1</b>: política definida (ej. fulls de DCs
+    ≥ 30 días; hoy default ~5 fulls).</td><td><span class="badge b-pend">PENDIENTE</span></td></tr>
+<tr><td>3</td><td><b>Upgrade server UrBackup a 2.5.27+</b> con ventana (habilita clientes 2.5.x).</td>
+    <td><span class="badge b-pend">PENDIENTE</span></td></tr>
+<tr><td>4</td><td><b>Monitoreo</b>: alerta diaria <code>lastbackup &gt; 24 h</code> y
+    <code>/copias/datos &lt; 100 GB</code> (zabbix ya existe como usuario).</td>
+    <td><span class="badge b-pend">PENDIENTE</span></td></tr>
+<tr><td>5</td><td><b>Prueba de restauración real</b> (restore de un archivo del SS a carpeta
+    temporal) — el DR no está probado hasta restaurar.</td>
+    <td><span class="badge b-pend">PENDIENTE</span></td></tr>
+<tr><td>6</td><td><b>Password DSRM</b> documentado en el gestor de secretos (no en este doc).</td>
+    <td><span class="badge b-pend">PENDIENTE</span></td></tr>
+</table>
+
+<p style="margin-top:50px;color:var(--mut);font-size:12px;border-top:1px solid var(--line);padding-top:16px">
+Runbook DR — Plantilla v1.0 · names ficticios .test · Basado en el procedimiento
+validado en producción 2026-12. Completar localmente y mantener actualizado.
+</p>
+</main>
+</div>
+<a class="toplink" href="#s1">↑ inicio</a>
+</body>
+</html>
